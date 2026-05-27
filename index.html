@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SafeSlide Tax Lookup</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --g1: #16a34a; --g1-light: #f0fdf4; --g1-border: #bbf7d0;
+  --g2: #d97706; --g2-light: #fffbeb; --g2-border: #fde68a;
+  --g3: #dc2626; --g3-light: #fef2f2; --g3-border: #fecaca;
+  --g4: #4f46e5; --g4-light: #eef2ff; --g4-border: #c7d2fe;
+  --fed: #1d4ed8;  --fed-light: #eff6ff;  --fed-border: #bfdbfe;
+  --loc: #0891b2;  --loc-light: #ecfeff;  --loc-border: #a5f3fc;
+  --ink: #0f172a; --muted: #64748b; --border: #e2e8f0; --surface: #f8fafc;
+}
+
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; background: var(--surface); color: var(--ink); }
+
+/* ── SEARCH STATE ── */
+#searchState {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.search-hero {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  padding: 40px 20px;
+  text-align: center;
+}
+.brand-logo {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #f59e0b;
+  margin-bottom: 24px;
+}
+.hero-title {
+  font-size: clamp(26px, 5vw, 40px);
+  font-weight: 900;
+  color: white;
+  letter-spacing: -1px;
+  line-height: 1.1;
+  margin-bottom: 10px;
+}
+.hero-sub {
+  font-size: 16px;
+  color: #94a3b8;
+  margin-bottom: 32px;
+  max-width: 420px;
+}
+.search-box {
+  width: 100%;
+  max-width: 580px;
+  display: flex;
+  gap: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.35);
+  margin-bottom: 16px;
+}
+.search-box input {
+  flex: 1;
+  padding: 18px 20px;
+  font-size: 16px;
+  border: none;
+  outline: none;
+  background: white;
+  color: var(--ink);
+  min-width: 0;
+}
+.search-box input::placeholder { color: #94a3b8; }
+.search-btn {
+  padding: 18px 28px;
+  background: #f59e0b;
+  color: #0f172a;
+  font-size: 15px;
+  font-weight: 800;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s;
+  letter-spacing: 0.3px;
+}
+.search-btn:hover { background: #fbbf24; }
+.gov-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 30px;
+  padding: 8px 16px;
+  cursor: pointer;
+  color: #94a3b8;
+  font-size: 13px;
+  font-weight: 500;
+  transition: all 0.15s;
+  user-select: none;
+}
+.gov-pill.active { background: rgba(59,130,246,0.2); border-color: #3b82f6; color: #93c5fd; }
+.gov-pill input { display: none; }
+.gov-dot { width: 10px; height: 10px; border-radius: 50%; background: #475569; flex-shrink: 0; transition: background 0.15s; }
+.gov-pill.active .gov-dot { background: #3b82f6; }
+
+.search-footer {
+  background: #0f172a;
+  border-top: 1px solid rgba(255,255,255,0.06);
+  padding: 12px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.search-footer span { font-size: 11px; color: #475569; }
+.sources-link {
+  font-size: 11px;
+  color: #64748b;
+  background: none;
+  border: 1px solid #334155;
+  padding: 5px 12px;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.sources-link:hover { color: #94a3b8; border-color: #475569; }
+
+/* ── LOADING STATE ── */
+#loadingState {
+  display: none;
+  min-height: 100vh;
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 20px;
+}
+.spinner {
+  width: 44px; height: 44px;
+  border: 3px solid rgba(255,255,255,0.1);
+  border-top-color: #f59e0b;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-text { color: #94a3b8; font-size: 15px; }
+.loading-addr { color: white; font-weight: 600; font-size: 13px; max-width: 340px; text-align: center; }
+
+/* ── RESULTS STATE ── */
+#resultsState { display: none; min-height: 100vh; flex-direction: column; }
+
+.results-topbar {
+  background: #0f172a;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  border-bottom: 1px solid #1e293b;
+}
+.back-btn {
+  background: none;
+  border: none;
+  color: #64748b;
+  font-size: 20px;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 6px;
+  line-height: 1;
+  flex-shrink: 0;
+  transition: color 0.15s;
+}
+.back-btn:hover { color: white; }
+.topbar-input {
+  flex: 1;
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 9px 14px;
+  font-size: 14px;
+  color: white;
+  outline: none;
+  min-width: 0;
+}
+.topbar-input:focus { border-color: #f59e0b; }
+.topbar-go-btn {
+  background: #f59e0b;
+  color: #0f172a;
+  border: none;
+  border-radius: 8px;
+  padding: 9px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s;
+  flex-shrink: 0;
+}
+.topbar-go-btn:hover { background: #fbbf24; }
+.topbar-gov-toggle {
+  background: rgba(255,255,255,0.05);
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+  flex-shrink: 0;
+}
+.topbar-gov-toggle.active { background: rgba(59,130,246,0.15); border-color: #3b82f6; color: #93c5fd; }
+.topbar-sources-btn {
+  background: none;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+  flex-shrink: 0;
+}
+.topbar-sources-btn:hover { border-color: #475569; color: #94a3b8; }
+
+.results-body { padding: 20px 16px 60px; max-width: 680px; margin: 0 auto; width: 100%; }
+
+.matched-addr {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.matched-addr .pin { color: #f59e0b; }
+
+/* ── RESULT CARDS ── */
+.result-section {
+  background: white;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  margin-bottom: 14px;
+  overflow: hidden;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+}
+.section-header {
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.section-icon { font-size: 20px; flex-shrink: 0; }
+.section-header-text {}
+.section-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.section-title { font-size: 17px; font-weight: 800; line-height: 1.2; margin-top: 1px; }
+.group-tag {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 20px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.section-body { padding: 16px 18px; }
+
+/* Federal colors */
+.fed-header { background: var(--fed-light); }
+.fed-header .section-label { color: var(--fed); }
+.fed-header .section-title { color: var(--fed); }
+
+/* State colors — applied via JS */
+.state-header {}
+
+/* Local colors */
+.loc-header { background: var(--loc-light); }
+.loc-header .section-label { color: var(--loc); }
+.loc-header .section-title { color: var(--loc); }
+
+/* ── RATE ROW ── */
+.rate-row {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.rate-chip {
+  flex: 1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  text-align: center;
+}
+.rate-chip .val {
+  font-size: 22px;
+  font-weight: 900;
+  color: var(--ink);
+  line-height: 1;
+}
+.rate-chip .val.none { font-size: 16px; color: #16a34a; }
+.rate-chip .val.special { font-size: 14px; color: var(--g4); }
+.rate-chip .lbl {
+  font-size: 10px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  margin-top: 4px;
+  font-weight: 600;
+}
+
+/* ── TAX ITEMS ── */
+.tax-row { display: flex; gap: 10px; margin-bottom: 14px; }
+.tax-item {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid;
+}
+.tax-item.taxable { background: #fef2f2; border-color: #fecaca; }
+.tax-item.exempt  { background: #f0fdf4; border-color: #bbf7d0; }
+.tax-item .ti-icon { font-size: 18px; flex-shrink: 0; }
+.tax-item .ti-label { font-size: 12px; font-weight: 700; }
+.tax-item .ti-sub { font-size: 10.5px; color: var(--muted); margin-top: 1px; }
+
+/* ── NOTE / CALLOUT ── */
+.note-callout {
+  background: #fffbeb;
+  border: 1.5px solid #fde68a;
+  border-radius: 8px;
+  padding: 11px 14px;
+  margin-bottom: 14px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #78350f;
+}
+.note-callout .note-head {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #92400e;
+  margin-bottom: 4px;
+}
+.special-callout {
+  background: var(--g4-light);
+  border: 1.5px solid var(--g4-border);
+  border-radius: 8px;
+  padding: 11px 14px;
+  margin-bottom: 14px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--g4-text);
+}
+.special-callout .sp-head {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--g4);
+  margin-bottom: 4px;
+}
+
+/* ── GOV BOX ── */
+.gov-box {
+  background: #eff6ff;
+  border: 1.5px solid #bfdbfe;
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.gov-box .gov-head {
+  font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.5px; color: #1d4ed8; margin-bottom: 7px;
+}
+.gov-box ol { padding-left: 18px; color: #1e3a8a; }
+.gov-box ol li { margin-bottom: 4px; }
+.ny-note {
+  background: #dbeafe;
+  border-radius: 5px;
+  padding: 7px 10px;
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: #1e40af;
+}
+
+/* ── DOR LINK ── */
+.dor-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.15s;
+  margin-bottom: 12px;
+}
+.dor-link:hover { background: #f0f9ff; border-color: #bae6fd; }
+.dor-link .dor-icon { color: #3b82f6; font-size: 16px; flex-shrink: 0; }
+.dor-link .dor-sub { font-size: 10.5px; color: var(--muted); font-weight: 400; display: block; margin-top: 1px; }
+
+/* ── LOCAL RATE BREAKDOWN ── */
+.local-breakdown {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  margin-bottom: 14px;
+  font-size: 13px;
+}
+.lb-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.lb-row:last-child { border-bottom: none; }
+.lb-row.total { background: var(--surface); font-weight: 700; font-size: 14px; }
+.lb-row.total .lb-rate { color: var(--loc); }
+.lb-label { color: var(--muted); }
+.lb-row.total .lb-label { color: var(--ink); font-weight: 700; }
+.lb-rate { font-weight: 600; font-family: monospace; font-size: 14px; }
+.lb-note { font-size: 10px; color: var(--muted); margin-left: 6px; font-weight: 400; font-style: italic; }
+
+/* ── FEDERAL LIST ── */
+.fed-list { list-style: none; margin-bottom: 14px; }
+.fed-list li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.fed-list li:last-child { border-bottom: none; }
+.fed-list li .fi { font-size: 15px; flex-shrink: 0; margin-top: 1px; }
+
+.no-tax-banner {
+  background: #f0fdf4;
+  border: 1.5px solid #bbf7d0;
+  border-radius: 8px;
+  padding: 14px 16px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 700;
+  color: #166534;
+  margin-bottom: 14px;
+}
+
+/* ── PRINT BTN ── */
+.print-row { display: flex; gap: 8px; }
+.print-btn {
+  flex: 1;
+  padding: 11px;
+  background: #0f172a;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  transition: background 0.15s;
+}
+.print-btn:hover { background: #1e293b; }
+
+/* ── ERROR STATE ── */
+.error-box {
+  background: white;
+  border-radius: 12px;
+  border: 1.5px solid #fecaca;
+  padding: 24px;
+  text-align: center;
+  margin-bottom: 14px;
+}
+.error-box .error-icon { font-size: 36px; margin-bottom: 10px; }
+.error-box h3 { font-size: 16px; font-weight: 700; color: #dc2626; margin-bottom: 6px; }
+.error-box p { font-size: 13px; color: var(--muted); margin-bottom: 16px; line-height: 1.5; }
+.error-manual { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+.state-fallback {
+  width: 100%;
+  padding: 10px 14px;
+  font-size: 14px;
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  background: white;
+  color: var(--ink);
+  outline: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+/* ── MODAL ── */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.65);
+  z-index: 200;
+  display: none;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 20px 16px;
+  overflow-y: auto;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: white;
+  border-radius: 14px;
+  width: 100%;
+  max-width: 700px;
+  margin: auto;
+  overflow: hidden;
+  box-shadow: 0 24px 64px rgba(0,0,0,0.3);
+}
+.modal-hdr {
+  background: #0f172a;
+  color: white;
+  padding: 18px 22px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+.modal-hdr h2 { font-size: 16px; font-weight: 800; }
+.modal-hdr p { font-size: 11px; color: #64748b; margin-top: 3px; }
+.modal-close {
+  background: #1e293b; border: none; color: white;
+  width: 30px; height: 30px; border-radius: 50%;
+  cursor: pointer; font-size: 16px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0; transition: background 0.15s;
+}
+.modal-close:hover { background: #334155; }
+.modal-body { padding: 22px; max-height: 75vh; overflow-y: auto; }
+.modal-section { margin-bottom: 22px; }
+.modal-section h3 {
+  font-size: 11px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: 0.5px; padding-bottom: 6px;
+  border-bottom: 2px solid var(--border); margin-bottom: 10px;
+}
+.modal-section p, .modal-section li { font-size: 12px; line-height: 1.65; color: #374151; }
+.modal-section ul, .modal-section ol { padding-left: 16px; }
+.modal-section li { margin-bottom: 4px; }
+.modal-section a { color: #2563eb; word-break: break-all; }
+.src-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.src-table th { background: #f8fafc; text-align: left; padding: 7px 10px; font-weight: 700; font-size: 10px; text-transform: uppercase; letter-spacing: 0.4px; border-bottom: 2px solid var(--border); }
+.src-table td { padding: 6px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+.src-table tr:hover td { background: #f9fafb; }
+.src-table a { color: #2563eb; }
+.disclaimer {
+  background: #fef2f2; border: 1.5px solid #fecaca;
+  border-radius: 8px; padding: 14px 16px;
+  font-size: 11.5px; line-height: 1.65; color: #7f1d1d;
+}
+.disclaimer strong { color: #dc2626; }
+
+/* ── PRINT ── */
+@media print {
+  #searchState, .results-topbar, .print-row, .modal-overlay { display: none !important; }
+  #resultsState { display: flex !important; }
+  .results-body { padding: 0; }
+  body { background: white; }
+}
+
+/* ── MOBILE ── */
+@media (max-width: 480px) {
+  .search-box { border-radius: 10px; }
+  .search-btn { padding: 18px 18px; }
+  .rate-row { gap: 8px; }
+  .rate-chip .val { font-size: 18px; }
+  .topbar-sources-btn { display: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- ═══ SEARCH STATE ═══ -->
+<div id="searchState">
+  <div class="search-hero">
+    <div class="brand-logo">SafeSlide Restoration</div>
+    <h1 class="hero-title">Tax Lookup</h1>
+    <p class="hero-sub">Enter any job address to get a full breakdown of federal, state, and local tax requirements.</p>
+
+    <div class="search-box">
+      <input type="text" id="addressInput" placeholder="e.g. 4521 Kuhio Ave, Honolulu HI" autocomplete="street-address" autocorrect="off" spellcheck="false" onkeydown="if(event.key==='Enter')doSearch()">
+      <button class="search-btn" onclick="doSearch()">Look Up →</button>
+    </div>
+
+    <label class="gov-pill" id="govPill" onclick="toggleGov(this)">
+      <input type="checkbox" id="govCheckSearch">
+      <span class="gov-dot"></span>
+      Government / municipal customer
+    </label>
+  </div>
+
+  <div class="search-footer">
+    <span>Data sourced from official state DORs &amp; US Census Bureau &nbsp;·&nbsp; All 50 states</span>
+    <button class="sources-link" onclick="openModal()">Sources &amp; Citations</button>
+  </div>
+</div>
+
+<!-- ═══ LOADING STATE ═══ -->
+<div id="loadingState">
+  <div class="spinner"></div>
+  <div class="loading-text">Looking up tax requirements…</div>
+  <div class="loading-addr" id="loadingAddr"></div>
+</div>
+
+<!-- ═══ RESULTS STATE ═══ -->
+<div id="resultsState">
+
+  <div class="results-topbar">
+    <button class="back-btn" onclick="goBack()" title="New search">←</button>
+    <input type="text" class="topbar-input" id="addressInputResult" placeholder="Enter address…" autocomplete="street-address" autocorrect="off" spellcheck="false" onkeydown="if(event.key==='Enter')doSearchFromResult()">
+    <button class="topbar-go-btn" onclick="doSearchFromResult()">Go</button>
+    <button class="topbar-gov-toggle" id="topbarGovBtn" onclick="toggleResultGov()">🏛 Gov</button>
+    <button class="topbar-sources-btn" onclick="openModal()">Sources</button>
+  </div>
+
+  <div class="results-body">
+    <div class="matched-addr"><span class="pin">📍</span><span id="matchedAddrText"></span></div>
+    <div id="resultCards"></div>
+    <div class="print-row">
+      <button class="print-btn" onclick="window.print()">🖨 Print / Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ SOURCES MODAL ═══ -->
+<div class="modal-overlay" id="sourcesModal" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-hdr">
+      <div>
+        <h2>Data Sources &amp; Citations</h2>
+        <p>All tax data sourced from official government publications. Verified: May 2026.</p>
+      </div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+
+      <div class="modal-section">
+        <h3>Geocoding Source</h3>
+        <p>Job addresses are resolved to state, county, and municipality using the <strong>US Census Bureau Geocoding Services API</strong> — an official federal government service with no API key requirement.</p>
+        <br>
+        <p>Endpoint: <a href="https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress" target="_blank">geocoding.geo.census.gov/geocoder/geographies/onelineaddress</a></p>
+        <p>Benchmark: <strong>Public_AR_Current</strong> &nbsp;·&nbsp; Vintage: <strong>Current_Current</strong></p>
+        <p>County data returned via <strong>FIPS county code</strong> and county name. This is the same geocoding infrastructure used by the USPS and US federal agencies.</p>
+      </div>
+
+      <div class="modal-section">
+        <h3>Federal Tax</h3>
+        <p>The United States does not impose a federal sales tax or gross receipts tax. Authority: <strong>26 U.S.C. (Internal Revenue Code)</strong> — there is no equivalent federal sales tax statute. Federal income, payroll, and excise tax obligations are separate from per-transaction invoicing and are not within the scope of this tool.</p>
+        <br>
+        <p>For federal government contract work, see <strong>FAR Part 29 — Taxes</strong> (<a href="https://www.acquisition.gov/far/part-29" target="_blank">acquisition.gov/far/part-29</a>).</p>
+      </div>
+
+      <div class="modal-section">
+        <h3>State Tax Data — Primary Sources</h3>
+        <ul>
+          <li><strong>Tax Foundation</strong> — "State &amp; Local Sales Tax Rates, 2026" &nbsp; <a href="https://taxfoundation.org/data/all/state/sales-tax-rates/" target="_blank">taxfoundation.org</a></li>
+          <li><strong>Streamlined Sales Tax Governing Board</strong> — Member state list &amp; taxability matrix &nbsp; <a href="https://www.streamlinedsalestax.org/for-businesses/ssuta/ssuta-member-states" target="_blank">streamlinedsalestax.org</a></li>
+          <li><strong>Avalara</strong> — 2026 US Sales Tax Rates (corroboration) &nbsp; <a href="https://www.avalara.com/us/en/taxrates/state-rates.html" target="_blank">avalara.com</a></li>
+          <li>Individual state Departments of Revenue — per-state citations below</li>
+        </ul>
+      </div>
+
+      <div class="modal-section">
+        <h3>Special Tax System Citations</h3>
+        <table class="src-table">
+          <thead><tr><th>State</th><th>Tax</th><th>Statute</th><th>Source</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Hawaii</strong></td><td>GET</td><td>Hawaii Rev. Stat. (HRS) Chapter 237</td><td><a href="https://tax.hawaii.gov/geninfo/get/" target="_blank">tax.hawaii.gov</a></td></tr>
+            <tr><td><strong>New Mexico</strong></td><td>GRT</td><td>NMSA 1978 §§ 7-9-1 through 7-9-115; rate 4.875% eff. July 1 2025</td><td><a href="https://www.tax.newmexico.gov/businesses/gross-receipts-overview/" target="_blank">tax.newmexico.gov</a></td></tr>
+            <tr><td><strong>Washington</strong></td><td>B&amp;O + Sales Tax</td><td>RCW Chapter 82.04 (B&amp;O); RCW Chapter 82.08 (Sales Tax); HB2081 (2025 increase)</td><td><a href="https://dor.wa.gov/" target="_blank">dor.wa.gov</a></td></tr>
+            <tr><td><strong>Arizona</strong></td><td>TPT</td><td>A.R.S. § 42-5001 et seq.</td><td><a href="https://azdor.gov/transaction-privilege-tax" target="_blank">azdor.gov</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="modal-section">
+        <h3>State-by-State Repair Service Taxability Citations</h3>
+        <table class="src-table">
+          <thead><tr><th>State</th><th>Rule</th><th>Statute / Authority</th></tr></thead>
+          <tbody>
+            <tr><td><strong>AR</strong></td><td>Labor &amp; materials taxable</td><td>Ark. Code Ann. § 26-52-301</td></tr>
+            <tr><td><strong>CT</strong></td><td>Labor &amp; materials taxable</td><td>Conn. Gen. Stat. § 12-407(a)(37)</td></tr>
+            <tr><td><strong>FL</strong></td><td>"One drop" — full invoice taxable if any parts used</td><td>Fla. Stat. § 212.05(1)(i); Rule 12A-1.006 F.A.C.</td></tr>
+            <tr><td><strong>IN</strong></td><td>Materials taxable; labor taxable if not itemized &amp; parts &gt;10%</td><td>IC § 6-2.5-4-1; Sales Tax Bulletin SIB60</td></tr>
+            <tr><td><strong>IA</strong></td><td>Labor &amp; materials taxable (enumerated services)</td><td>Iowa Code § 422.43(1)</td></tr>
+            <tr><td><strong>KS</strong></td><td>Labor &amp; materials taxable</td><td>K.S.A. § 79-3603(b); Pub. KS-1525</td></tr>
+            <tr><td><strong>KY</strong></td><td>Labor &amp; materials taxable</td><td>KRS § 139.200</td></tr>
+            <tr><td><strong>LA</strong></td><td>Labor &amp; materials taxable; rate 5.0% eff. Jan 1 2025</td><td>La. R.S. § 47:301(14)(g)(i) as amended 2024</td></tr>
+            <tr><td><strong>MS</strong></td><td>Labor &amp; materials taxable</td><td>Miss. Code Ann. § 27-65-23</td></tr>
+            <tr><td><strong>NE</strong></td><td>Labor &amp; materials taxable</td><td>Neb. Rev. Stat. § 77-2701.16</td></tr>
+            <tr><td><strong>NJ</strong></td><td>Labor &amp; materials taxable</td><td>N.J.S.A. § 54:32B-3(b)</td></tr>
+            <tr><td><strong>NY</strong></td><td>Labor &amp; materials taxable</td><td>N.Y. Tax Law § 1105(c)(3)</td></tr>
+            <tr><td><strong>NC</strong></td><td>RMI services — labor &amp; materials taxable</td><td>N.C. Gen. Stat. § 105-164.4(a)(16)</td></tr>
+            <tr><td><strong>OH</strong></td><td>Labor &amp; materials taxable</td><td>R.C. § 5739.01(B)(3)(h)</td></tr>
+            <tr><td><strong>PA</strong></td><td>Labor &amp; materials taxable (services on TPP)</td><td>72 P.S. § 7201(k)(8)</td></tr>
+            <tr><td><strong>RI</strong></td><td>Labor &amp; materials taxable</td><td>R.I. Gen. Laws § 44-18-7(12)</td></tr>
+            <tr><td><strong>SD</strong></td><td>All services taxable; rate 4.2% (reverts to 4.5% July 1 2027)</td><td>SDCL § 10-45-4</td></tr>
+            <tr><td><strong>TN</strong></td><td>Labor &amp; materials taxable (pending SB1465/HB1682 — verify)</td><td>Tenn. Code Ann. § 67-6-204</td></tr>
+            <tr><td><strong>TX</strong></td><td>Labor &amp; materials taxable</td><td>Tex. Tax Code § 151.0101(a)(5)</td></tr>
+            <tr><td><strong>UT</strong></td><td>Labor &amp; materials taxable</td><td>Utah Code § 59-12-103(1)(b)</td></tr>
+            <tr><td><strong>WA</strong></td><td>Labor &amp; materials taxable (sales); B&amp;O on gross revenue</td><td>RCW § 82.08; RCW § 82.04; HB2081 (2025)</td></tr>
+            <tr><td><strong>WV</strong></td><td>Labor &amp; materials taxable (default taxable)</td><td>W.Va. Code § 11-15-8a</td></tr>
+            <tr><td><strong>WI</strong></td><td>Labor &amp; materials taxable</td><td>Wis. Stat. § 77.52(2)(a)1</td></tr>
+            <tr><td><strong>WY</strong></td><td>Labor &amp; materials taxable</td><td>Wyo. Stat. § 39-15-103(a)(i)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="modal-section">
+        <h3>Government Customer Exemption Authority</h3>
+        <ul>
+          <li>General exemption basis: constitutional — <em>McCulloch v. Maryland</em>, 17 U.S. 316 (1819) for federal entities; individual state statutes for state/local government entities</li>
+          <li>New York contractor pass-through: N.Y. Tax Law § 1115(a)(15); Form ST-120.1 — <a href="https://www.tax.ny.gov/pdf/current_forms/st/st120_1_fill_in.pdf" target="_blank">tax.ny.gov</a></li>
+        </ul>
+      </div>
+
+      <div class="modal-section">
+        <h3>Local Rate Data</h3>
+        <p>Maximum combined rates (state + county + city) are sourced from the <strong>Tax Foundation 2026 dataset</strong> and represent the highest possible combined rate in the state. The exact combined rate for a specific address requires verification with the state's official address-based rate lookup tool (linked in each result). County and city-level rate data will be added in a future update via the Streamlined Sales Tax Rate and Boundary Database (<a href="https://www.streamlinedsalestax.org/for-businesses/rate-and-boundary-databases" target="_blank">streamlinedsalestax.org</a>).</p>
+      </div>
+
+      <div class="modal-section">
+        <h3>Data Currency</h3>
+        <p>All state-level data verified against official government sources in <strong>May 2026</strong>. Known pending changes: Louisiana rate change (Jan 1 2025, verified), South Dakota rate reversion (July 1 2027, flagged), Tennessee labor exemption pending legislation (flagged). This tool should be reviewed annually and after any state legislative session that may affect repair service taxation.</p>
+      </div>
+
+      <div class="disclaimer">
+        <strong>Disclaimer:</strong> This tool is for internal informational and planning purposes only. It does not constitute legal or tax advice. Tax laws change frequently; all information should be independently verified with a qualified tax attorney or CPA, or with the applicable state revenue authority, before relying on it for tax compliance, filing, or litigation purposes. SafeSlide Restoration assumes no liability for reliance on the information in this tool.
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────
+const TAX_DATA = {"AL":{"code":"AL","name":"Alabama","group":2,"state_rate":4.0,"max_combined":11.0,"labor_taxed":false,"materials_taxed":true,"special_type":null,"note":"Labor exempt if separately stated. If lump-sum invoice, entire amount taxable.","dor_url":"https://www.revenue.alabama.gov/sales-use/sales-tax/","sst_member":false},"AK":{"code":"AK","name":"Alaska","group":1,"state_rate":0.0,"max_combined":7.5,"labor_taxed":false,"materials_taxed":false,"special_type":null,"note":"No state tax. Some cities/boroughs charge their own local tax (up to ~7.5%). Check with the local jurisdiction before invoicing.","dor_url":"https://www.tax.alaska.gov/","sst_member":false},"AZ":{"code":"AZ","name":"Arizona","group":2,"state_rate":5.6,"max_combined":11.2,"labor_taxed":false,"materials_taxed":true,"special_type":"TPT","note":"Transaction Privilege Tax (TPT). Labor exempt if separately stated. Parts/materials taxable. Lump-sum invoices are fully taxable.","dor_url":"https://azdor.gov/transaction-privilege-tax","sst_member":false},"AR":{"code":"AR","name":"Arkansas","group":3,"state_rate":6.5,"max_combined":11.5,"labor_taxed":true,"materials_taxed":true,"special_type":null,"note":"Both labor and materials taxable. Repair and maintenance services on tangible personal property are explicitly listed as taxable services.","dor_url":"https://www.dfa.arkansas.gov/office/taxes/excise-tax-administration/sales-use-tax/","sst_member":true},"CA":{"code":"CA","name":"California","group":2,"state_rate":7.25,"max_combined":11.25,"labor_taxed":false,"materials_taxed":true,"special_type":null,"note":"Repair labor not taxable if separately stated. If a rebuilt part is substituted (vs. returning original part), the entire charge including labor becomes taxable.","dor_url":"https://www.cdtfa.ca.gov/","sst_member":false},"CO":{"code":"CO","name":"Colorado","group":2,"state_rate":2.9,"max_combined":11.2,"labor_taxed":false,"materials_taxed":true,"special_type":null,"note":"Labor not taxable. If parts and labor are combined into a lump-sum price, the entire amount is taxable.","dor_url":"https://tax.colorado.gov/sales-use-tax","sst_member":false},"CT":{"code":"CT","name":"Connecticut","group":3,"state_rate":6.35,"max_combined":6.35,"labor_taxed":true,"materials_taxed":true,"special_type":null,"note":"Repair and maintenance services on tangible personal property are explicitly taxable. Both labor and materials subject to sales tax at 6.35%. No local surcharges.","dor_url":"https://portal.ct.gov/DRS/Sales-Tax/Services-Subject-to-Sales-and-Use-Taxes","sst_member":false},"DE":{"code":"DE","name":"Delaware","group":1,"state_rate":0.0,"max_combined":0.0,"labor_taxed":false,"materials_taxed":false,"special_type":null,"note":"No sales tax. Delaware has a gross receipts tax on businesses but it is not a customer-facing line-item tax.","dor_url":"https://revenue.delaware.gov/","sst_member":false},"FL":{"code":"FL","name":"Florida","group":3,"state_rate":6.0,"max_combined":8.0,"labor_taxed":true,"materials_taxed":true,"special_type":null,"note":"\"One drop\" rule: if ANY tangible property is transferred with labor — even minimal materials — the entire invoice including labor is taxable. Labor-only with customer-supplied parts is the only exempt scenario.","dor_url":"https://floridarevenue.com/taxes/taxesfees/Pages/sales_tax.aspx","sst_member":false},"GA":{"code":"GA","name":"Georgia","group":2,"state_rate":4.0,"max_combined":9.0,"labor_taxed":false,"materials_taxed":true,"special_type":null,"note":"Repair labor exempt if separately stated. Fabrication labor is taxable even when separately stated. Lump-sum invoices are fully taxable.","dor_url":"https://dor.georgia.gov/taxes/sales-use-tax","sst_member":true},"HI":{"code":"HI","name":"Hawaii","group":4,"state_rate":4.0,"max_combined":4.5,"labor_taxed":true,"materials_taxed":true,"special_type":"GET","note":"GET is a tax on SafeSlide's gross receipts — not a customer sales tax. Base 4.0%; 4.5% on Oahu through 2030. Applies to all activities including repair. Add GET as its own labeled line item on every Hawaii invoice.","dor_url":"https://tax.hawaii.gov/geninfo/get/","sst_member":false},"ID":{"code":"ID","name":"Idaho","group":2,"state_rate":6.0,"max_combined":9.0,"labor_taxed":false,"materials_taxed":true,"special_type":null,"note":"Labor exempt if separately itemized. Fabrication labor (applying a coating for the first time) is taxable even if separately stated. Lump-sum invoices are fully taxable.","dor_url":"https://tax.idaho.gov/taxes/sales-use/","sst_member":false},"IL":{"code":"IL","name":"Illinois","group":2,"state_rate":6.25,"max_combined":11.0,"labor_taxed":false,"materials_taxed":true,"special_type":null,"note":"Services generally not taxable. Labor separately contracted from parts is not taxable. Parts/materials taxable when sold as tangible personal property.","dor_url":"https://tax.illinois.gov/","sst_member":false},"IN":{"code":"IN","name":"Indiana","group":2,"state_rate":7.0,"max_combined":7.0,"labor_taxed":false,"materials_taxed":true,"special_type":null,"note":"IMPORTANT: If parts are not separately stated AND parts exceed 10% of the total charge, the entire invoice including labor is taxable. Always itemize labor and parts separately.","dor_url":"https://www.in.gov/dor/business/sales-tax/","sst_member":true},"IA":{"code":"IA","name":"Iowa","group":3,"state_rate":6.0,"max_combined":8.0,"labor_taxed":true,"materials_taxed":true,"special_type":null,"note":"Iowa taxes ~75 enumerated services including repair of all kinds. Both labor and materials are taxable.","dor_url":"https://revenue.iowa.gov/taxes/tax-guidance/sales-use-excise-tax/iowa-sales-and-use-tax-taxable-services","sst_member":true},"KS":{"code":"KS","name":"Kansas","group":3,"state_rate":6.5,"max_combined":10.6,"labor_taxed":true,"materials_taxed":true,"special_type":null,"note":"Labor to repair, service, alter, or maintain tangible personal property is explicitly taxable. Both parts and labor subject to sales tax.","dor_url":"https://www.ksrevenue.gov/salesanduse.html","sst_member":true},"KY":{"code":"KY","name":"Kentucky","group":3,"state_rate":6.0,"max_combined":6.0,"labor_taxed":true,"materials_taxed":true,"special_type":null,"note":"Services to tangible personal property — installation, repair, and maintenance — are taxable. Both labor and parts taxable. No local surcharges.","dor_url":"https://revenue.ky.gov/Business/Sales-Use-Tax/Pages/default.aspx","sst_member":true},"LA":{"code":"LA","name":"Louisiana","group":3,"state_rate":5.0,"max_combined":11.45,"labor_taxed":true,"materials_taxed":true,"special_type":null,"note":"Rate increased from 4.45% to 5.0% effective January 1, 2025 (through Dec 31, 2029). Labor on repairs is permanently taxable. Both labor and materials subject to sales tax.","dor_url":"https://revenue.louisiana.gov/","sst_member":false},"ME":{"code":"ME","name":"Maine","group":2,"state_rate":5.5,"max_combined":5.5,"labor_taxed":false,"materials_taxed":true,"special_type":null,"note":"Repair labor not taxable when separately stated. If bundled, full amount is taxable. No local sales taxes — 5.5% is the only rate.","dor_url":"https://www.maine.gov/revenue/taxes/sales-use-service-provider-tax","sst_member":false},"MD":{"code":"MD","name":"Maryland","group":2,"state_rate":6.0,"max_combined":6.0,"labor_taxed":false,"materials_taxed":true,"special_type":null,"note":"Repair labor not taxable (restoration to original condition is exempt). Materials incorporated into the repaired item are taxable. Shop consumables not transferred to the customer are not taxable. No local surcharges.","dor_url":"https://www.marylandtaxes.gov/business/sales-use/index.php","sst_member":false},"MA":{"code":"MA","name":"Massachusetts","group":2,"state_rate":6.25,"max_combined":6.25,"labor_taxed":false,"materials_taxed":true,"special_type":null,"note":"Services generally not taxable. Repair labor exempt. Parts/materials taxable. No local sales taxes — 6.25% is the only rate.","dor_url":"https://www.mass.gov/info-details/sales-and-use-tax","sst_member":false},"MI":{"code":"MI","name":"Michigan","group":2,"state_rate":6.0,"max_combined":6.0,"labor_taxed":false,"materials_taxed":true,"special_type":null,"note":"Repair labor exempt. Parts/materials taxable. Delivery and installation charges taxable unless separately itemized. No local sales taxes — 6% is the only rate.","dor_url":"https://www.michigan.gov/taxes/sales-use-withholding","sst_member":true},"MN":{"code":"MN","name":"Minnesota","group":2,"state_rate":6.875,"max_combined":8.38,"labor_taxed":false,"materials_taxed":true,"special_type":null,"note":"Repair labor not taxable when separately stated. If not separately stated, total charge is taxable. Fabrication labor is taxable.","dor_url":"https://www.revenue.state.mn.us/sales-and-use-tax","sst_member":true},"MS":{"code":"MS","name":"Mississippi","group":3,"state_rate":7.0,"max_combined":8.0,"labor_taxed":true,"materials_taxed":true,"special_type":null,"note":"Most repair services taxable at 7%. Both labor and materials taxable. A separate 3.5% contractor's tax may apply to non-residential real property repair jobs over $10,000.","dor_url":"https://www.dor.ms.gov/business/sales-use-tax","sst_member":false},"MO":{"code":"MO","name":"Missouri","group":2,"state_rate":4.225,"max_combined":10.1,"labor_taxed":false,"materials_taxed":true,"special_type":null,"note":"Repair labor not taxable if separately stated. If bundled with parts, entire invoice is taxable. Fabrication/production labor is always taxable.","dor_url":"https://dor.mo.gov/taxation/business/sales-use/","sst_member":false},"MT":{"code":"MT","name":"Montana","group":1,"state_rate":0.0,"max_combined":0.0,"labor_taxed":false,"materials_taxed":false,"special_type":null,"note":"No state or local sales tax of any kind.","dor_url":"https://mtrevenue.gov/","sst_member":false},"NE":{"code":"NE","name":"Nebraska","group":3,"state_rate":5.5,"max_combined":7.5,"labor_taxed":true,"materials_taxed":true,"special_type":null,"note":"Repair and maintenance services to tangible personal property are taxable. Both labor and materials taxable. Tire repair is an exempt exception.","dor_url":"https://revenue.nebraska.gov/about/sales-and-use-tax","sst_member":true},"NV":{"code":"NV","name":"Nevada","group":2,"state_rate":6.85,"max_combined":8.27,"labor_taxed":false,"materials_taxed":true,"special_type":null,"note":"Repair labor not taxable if separately stated. If not separately stated, entire charge is taxable.","dor_url":"https://tax.nv.gov/","sst_member":true},"NH":{"code":"NH","name":"New Hampshire","group":1,"state_rate":0.0,"max_combined":0.0,"labor_taxed":false,"materials_taxed":false,"special_type":null,"note":"No state or local sales tax of any kind.","dor_url":"https://www.revenue.nh.gov/","sst_member":false},"NJ":{"code":"NJ","name":"New Jersey","group":3,"state_rate":6.625,"max_combined":6.625,"labor_taxed":true,"materials_taxed":true,"special_type":null,"note":"Repair services to tangible personal property are taxable. Both labor and materials taxable. No local surcharges — 6.625% only (Urban Enterprise Zones: 3.3125%).","dor_url":"https://www.nj.gov/treasury/taxation/businesses/salestax/index.shtml","sst_member":true},"NM":{"code":"NM","name":"New Mexico","group":4,"state_rate":4.875,"max_combined":9.0625,"labor_taxed":true,"materials_taxed":true,"special_type":"GRT","note":"Gross Receipts Tax (GRT) on SafeSlide's gross receipts from all activities. State base 4.875% (July 1, 2025–June 30, 2026). Local jurisdictions add to the base; combined up to ~9.0625%.","dor_url":"https://www.tax.newmexico.gov/businesses/gross-receipts-overview/","sst_member":false},"NY":{"code":"NY","name":"New York","group":3,"state_rate":4.0,"max_combined":8.88,"labor_taxed":true,"materials_taxed":true,"special_type":null,"note":"Repair, maintenance, and installation services to tangible personal property are taxable. Both labor and materials taxable regardless of how invoiced. Government jobs: contractor can purchase materials tax-free using Form ST-120.1.","dor_url":"https://www.tax.ny.gov/","sst_member":false},"NC":{"code":"NC","name":"North Carolina","group":3,"state_rate":4.75,"max_combined":7.5,"labor_taxed":true,"materials_taxed":true,"special_type":null,"note":"Repair, maintenance, and installation (RMI) services to tangible personal property are explicitly taxable. Both labor and materials taxable. Restoration and maintenance work is covered.","dor_url":"https://www.ncdor.gov/taxes-forms/sales-and-use-tax","sst_member":true},"ND":{"code":"ND","name":"North Dakota","group":2,"state_rate":5.0,"max_combined":8.5,"labor_taxed":false,"materials_taxed":true,"special_type":null,"note":"Repair labor not taxable. With itemized invoices, sales tax charged only on parts. With lump-sum invoices, SafeSlide pays use tax on parts at cost — must consistently use one billing method.","dor_url":"https://www.tax.nd.gov/","sst_member":true},"OH":{"code":"OH","name":"Ohio","group":3,"state_rate":5.75,"max_combined":8.0,"labor_taxed":true,"materials_taxed":true,"special_type":null,"note":"Repair and installation services to tangible personal property are taxable. Both labor and materials taxable. Repairs to real property are generally exempt.","dor_url":"https://tax.ohio.gov/business/ohio-business-taxes/sales-and-use/sales-and-use-tax","sst_member":true},"OK":{"code":"OK","name":"Oklahoma","group":2,"state_rate":4.5,"max_combined":11.5,"labor_taxed":false,"materials_taxed":true,"special_type":null,"note":"Repair labor not taxable when separately stated. If bundled, entire invoice may be taxable.","dor_url":"https://oklahoma.gov/tax/businesses/sales-use-tax.html","sst_member":true},"OR":{"code":"OR","name":"Oregon","group":1,"state_rate":0.0,"max_combined":0.0,"labor_taxed":false,"materials_taxed":false,"special_type":null,"note":"No state or local sales tax of any kind.","dor_url":"https://www.oregon.gov/dor/pages/index.aspx","sst_member":false},"PA":{"code":"PA","name":"Pennsylvania","group":3,"state_rate":6.0,"max_combined":8.0,"labor_taxed":true,"materials_taxed":true,"special_type":null,"note":"Pennsylvania explicitly taxes services on tangible personal property including repairing, altering, mending, and cleaning. Both labor and parts taxable.","dor_url":"https://www.revenue.pa.gov/TaxTypes/SUT/Pages/default.aspx","sst_member":false},"RI":{"code":"RI","name":"Rhode Island","group":3,"state_rate":7.0,"max_combined":7.0,"labor_taxed":true,"materials_taxed":true,"special_type":null,"note":"Repairing, altering, mending, and cleaning tangible personal property are taxable. Both labor and parts taxable. No local surcharges — 7% only.","dor_url":"https://tax.ri.gov/tax-sections/sales-excise-taxes","sst_member":true},"SC":{"code":"SC","name":"South Carolina","group":2,"state_rate":6.0,"max_combined":9.0,"labor_taxed":false,"materials_taxed":true,"special_type":null,"note":"Services generally not taxable. Repair and installation labor exempt when separately stated. Parts/materials taxable.","dor_url":"https://dor.sc.gov/tax/sales","sst_member":false},"SD":{"code":"SD","name":"South Dakota","group":3,"state_rate":4.2,"max_combined":6.5,"labor_taxed":true,"materials_taxed":true,"special_type":null,"note":"All services taxable unless specifically exempted. Repair services taxable. Rate 4.2% (reduced July 1, 2023; reverts to 4.5% on July 1, 2027).","dor_url":"https://dor.sd.gov/businesses/taxes/sales-use-tax/","sst_member":true},"TN":{"code":"TN","name":"Tennessee","group":3,"state_rate":7.0,"max_combined":10.0,"labor_taxed":true,"materials_taxed":true,"special_type":null,"note":"Under current law, all charges for repair services including labor and parts are taxable. Pending legislation (SB1465/HB1682) would exempt separately-stated labor — verify current status with TN DOR before relying on this classification.","dor_url":"https://www.tn.gov/revenue/taxes/sales-and-use-tax.html","sst_member":true},"TX":{"code":"TX","name":"Texas","group":3,"state_rate":6.25,"max_combined":8.25,"labor_taxed":true,"materials_taxed":true,"special_type":null,"note":"Texas explicitly taxes personal property repair services. Both labor and materials taxable. Charges to rebuild, replace, alter, modify, or upgrade tangible personal property are all taxable.","dor_url":"https://comptroller.texas.gov/taxes/sales/","sst_member":false},"UT":{"code":"UT","name":"Utah","group":3,"state_rate":6.1,"max_combined":8.7,"labor_taxed":true,"materials_taxed":true,"special_type":null,"note":"Both labor and parts taxable for repairs and renovation of tangible personal property. Both components subject to tax regardless of how invoiced.","dor_url":"https://tax.utah.gov/sales","sst_member":true},"VT":{"code":"VT","name":"Vermont","group":2,"state_rate":6.0,"max_combined":7.0,"labor_taxed":false,"materials_taxed":true,"special_type":null,"note":"Repair labor not taxable when separately stated. If bundled with parts, entire charge is taxable.","dor_url":"https://tax.vermont.gov/business/sales-and-use-tax","sst_member":true},"VA":{"code":"VA","name":"Virginia","group":2,"state_rate":5.3,"max_combined":8.0,"labor_taxed":false,"materials_taxed":true,"special_type":null,"note":"Services generally exempt. Separately stated repair and installation labor charges exempt. Parts/materials taxable. Services not separately stated from a taxable sale are taxable.","dor_url":"https://www.tax.virginia.gov/sales-tax","sst_member":false},"WA":{"code":"WA","name":"Washington","group":3,"state_rate":6.5,"max_combined":10.4,"labor_taxed":true,"materials_taxed":true,"special_type":"B&O","note":"TWO taxes apply: (1) Retail sales tax on full invoice (labor + materials) — charge to customer. (2) B&O tax (1.5%+ of gross revenue, increased by HB2081 in 2025) — SafeSlide's own cost, do NOT add to the customer invoice.","dor_url":"https://dor.wa.gov/taxes-rates/sales-use-tax-rates","sst_member":true},"WV":{"code":"WV","name":"West Virginia","group":3,"state_rate":6.0,"max_combined":7.0,"labor_taxed":true,"materials_taxed":true,"special_type":null,"note":"Services taxable by default; must be specifically exempted to be non-taxable. Repair labor on tangible personal property is taxable. Both labor and materials taxable unless work constitutes a capital improvement to real property.","dor_url":"https://tax.wv.gov/Business/SalesAndUseTax/Pages/SalesAndUseTax.aspx","sst_member":true},"WI":{"code":"WI","name":"Wisconsin","group":3,"state_rate":5.0,"max_combined":5.6,"labor_taxed":true,"materials_taxed":true,"special_type":null,"note":"Repair and service of tangible personal property taxable. Both labor and materials taxable. Contractor repair is taxable; original installation in new construction is not.","dor_url":"https://www.revenue.wi.gov/Pages/FAQS/ise-taxable.aspx","sst_member":true},"WY":{"code":"WY","name":"Wyoming","group":3,"state_rate":4.0,"max_combined":6.0,"labor_taxed":true,"materials_taxed":true,"special_type":null,"note":"Services to tangible personal property are taxable. Labor for machinery and equipment repair is taxable. Labor for construction/improvement to real property is not. Parts/materials always taxable.","dor_url":"https://revenue.wyo.gov/tax-types-home-page/sales-and-use-tax","sst_member":true}};
+
+const STATE_NAME_MAP = {"Alabama":"AL","Alaska":"AL","Arizona":"AZ","Arkansas":"AR","California":"CA","Colorado":"CO","Connecticut":"CT","Delaware":"DE","Florida":"FL","Georgia":"GA","Hawaii":"HI","Idaho":"ID","Illinois":"IL","Indiana":"IN","Iowa":"IA","Kansas":"KS","Kentucky":"KY","Louisiana":"LA","Maine":"ME","Maryland":"MD","Massachusetts":"MA","Michigan":"MI","Minnesota":"MN","Mississippi":"MS","Missouri":"MO","Montana":"MT","Nebraska":"NE","Nevada":"NV","New Hampshire":"NH","New Jersey":"NJ","New Mexico":"NM","New York":"NY","North Carolina":"NC","North Dakota":"ND","Ohio":"OH","Oklahoma":"OK","Oregon":"OR","Pennsylvania":"PA","Rhode Island":"RI","South Carolina":"SC","South Dakota":"SD","Tennessee":"TN","Texas":"TX","Utah":"UT","Vermont":"VT","Virginia":"VA","Washington":"WA","West Virginia":"WV","Wisconsin":"WI","Wyoming":"WY"};
+
+const GROUP_LABELS = {1:"No Sales Tax", 2:"Parts / Materials Only", 3:"Full Invoice Taxable", 4:"Special Tax System"};
+const GROUP_COLORS = {
+  1: {bg:"#f0fdf4",border:"#bbf7d0",accent:"#16a34a",text:"#14532d"},
+  2: {bg:"#fffbeb",border:"#fde68a",accent:"#d97706",text:"#78350f"},
+  3: {bg:"#fef2f2",border:"#fecaca",accent:"#dc2626",text:"#7f1d1d"},
+  4: {bg:"#eef2ff",border:"#c7d2fe",accent:"#4f46e5",text:"#1e1b4b"}
+};
+
+const SPECIAL_LABELS = {
+  "GET": "General Excise Tax (GET)",
+  "GRT": "Gross Receipts Tax (GRT)",
+  "B&O": "B&O Tax + Retail Sales Tax",
+  "TPT": "Transaction Privilege Tax (TPT)"
+};
+
+// ── STATE ─────────────────────────────────────────────────────────
+let currentGeoData = null;
+let isGovCustomer = false;
+
+// ── GOV TOGGLE ────────────────────────────────────────────────────
+function toggleGov(pill) {
+  pill.classList.toggle('active');
+  const cb = pill.querySelector('input');
+  cb.checked = !cb.checked;
+  isGovCustomer = cb.checked;
+}
+
+function toggleResultGov() {
+  isGovCustomer = !isGovCustomer;
+  const btn = document.getElementById('topbarGovBtn');
+  btn.classList.toggle('active', isGovCustomer);
+  if (currentGeoData) renderResults(currentGeoData);
+}
+
+// ── SEARCH ────────────────────────────────────────────────────────
+function doSearch() {
+  const addr = document.getElementById('addressInput').value.trim();
+  if (!addr) { document.getElementById('addressInput').focus(); return; }
+  isGovCustomer = document.getElementById('govCheckSearch').checked;
+  runSearch(addr);
+}
+
+function doSearchFromResult() {
+  const addr = document.getElementById('addressInputResult').value.trim();
+  if (!addr) return;
+  runSearch(addr);
+}
+
+function goBack() {
+  document.getElementById('resultsState').style.display = 'none';
+  document.getElementById('searchState').style.display = 'flex';
+  document.getElementById('searchState').style.flexDirection = 'column';
+}
+
+async function runSearch(address) {
+  // Show loading
+  document.getElementById('searchState').style.display = 'none';
+  document.getElementById('resultsState').style.display = 'none';
+  document.getElementById('loadingState').style.display = 'flex';
+  document.getElementById('loadingAddr').textContent = address;
+
+  try {
+    const geo = await geocodeAddress(address);
+    currentGeoData = geo;
+
+    // Update topbar
+    document.getElementById('addressInputResult').value = address;
+    document.getElementById('topbarGovBtn').classList.toggle('active', isGovCustomer);
+
+    document.getElementById('loadingState').style.display = 'none';
+    document.getElementById('resultsState').style.display = 'flex';
+    document.getElementById('resultsState').style.flexDirection = 'column';
+
+    renderResults(geo);
+    window.scrollTo(0, 0);
+
+  } catch (err) {
+    document.getElementById('loadingState').style.display = 'none';
+    document.getElementById('resultsState').style.display = 'flex';
+    document.getElementById('resultsState').style.flexDirection = 'column';
+    document.getElementById('addressInputResult').value = address;
+    renderError(address, err.message);
+  }
+}
+
+// ── GEOCODE ───────────────────────────────────────────────────────
+async function geocodeAddress(address) {
+  const params = new URLSearchParams({
+    address: address,
+    benchmark: 'Public_AR_Current',
+    vintage: 'Current_Current',
+    format: 'json'
+  });
+
+  const url = `https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress?${params}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Census API error: ${res.status}`);
+  const data = await res.json();
+
+  const matches = data.result?.addressMatches;
+  if (!matches || matches.length === 0) {
+    throw new Error('Address not found. Try including city and state (e.g. "123 Main St, Miami FL").');
+  }
+
+  const match = matches[0];
+  const ac = match.addressComponents;
+  const geos = match.geographies || {};
+
+  const counties = geos['Counties'] || [];
+  const places = geos['Incorporated Places'] || geos['County Subdivisions'] || [];
+
+  const stateCode = ac.state?.toUpperCase();
+  const county = counties[0]?.NAME || null;
+  const city = places[0]?.NAME || ac.city || null;
+
+  if (!stateCode || !TAX_DATA[stateCode]) {
+    throw new Error('Could not determine state from address. Try being more specific.');
+  }
+
+  return {
+    matchedAddress: match.matchedAddress,
+    stateCode,
+    county,
+    city,
+    zip: ac.zip
+  };
+}
+
+// ── RENDER RESULTS ────────────────────────────────────────────────
+function renderResults(geo) {
+  const s = TAX_DATA[geo.stateCode];
+  const c = GROUP_COLORS[s.group];
+
+  document.getElementById('matchedAddrText').textContent = geo.matchedAddress;
+
+  const localDiff = s.max_combined > s.state_rate
+    ? (s.max_combined - s.state_rate).toFixed(3).replace(/\.?0+$/, '')
+    : 0;
+  const hasLocal = Number(localDiff) > 0;
+  const noLocalStates = s.max_combined === s.state_rate;
+
+  let html = '';
+
+  // ── FEDERAL ──────────────────────────────────────────────────
+  html += `
+  <div class="result-section">
+    <div class="section-header fed-header">
+      <span class="section-icon">🇺🇸</span>
+      <div class="section-header-text">
+        <div class="section-label">Federal</div>
+        <div class="section-title" style="color:var(--fed)">No Federal Sales Tax</div>
+      </div>
+    </div>
+    <div class="section-body">
+      <div class="no-tax-banner" style="background:#eff6ff;border-color:#bfdbfe;color:#1e40af;">
+        The United States does not impose a federal sales tax or gross receipts tax.<br>
+        <strong style="font-size:13px">No federal tax applies to this invoice.</strong>
+      </div>
+      <ul class="fed-list">
+        <li><span class="fi">📋</span><span>Federal income tax on business profit is handled separately — it is not a per-job line item.</span></li>
+        <li><span class="fi">👥</span><span>Payroll taxes (FICA, FUTA) apply if SafeSlide has employees on this job — also separate from the invoice.</span></li>
+        ${geo.stateCode === 'HI' ? '<li><span class="fi">⚠️</span><span><strong>Hawaii exception:</strong> Hawaii\'s GET is a state-level gross receipts tax, not a federal tax. See State section.</span></li>' : ''}
+        <li><span class="fi">🏛</span><span>For jobs on federal property (military bases, federal buildings), see <a href="https://www.acquisition.gov/far/part-29" target="_blank" style="color:#2563eb">FAR Part 29 — Taxes</a> for contractor guidelines.</span></li>
+      </ul>
+      <div style="font-size:11px;color:var(--muted);padding-top:8px;border-top:1px solid var(--border)">
+        Authority: 26 U.S.C. (Internal Revenue Code) — no federal sales tax statute exists.
+      </div>
+    </div>
+  </div>`;
+
+  // ── STATE ─────────────────────────────────────────────────────
+  const taxTypeLabel = s.special_type ? SPECIAL_LABELS[s.special_type] : 'Standard Sales Tax';
+
+  html += `
+  <div class="result-section">
+    <div class="section-header" style="background:${c.bg};border-bottom:1px solid ${c.border}">
+      <span class="section-icon">🏛</span>
+      <div class="section-header-text">
+        <div class="section-label" style="color:${c.accent}">State — ${geo.stateCode}</div>
+        <div class="section-title" style="color:${c.accent}">${s.name}</div>
+        <div style="font-size:11px;color:${c.text};margin-top:2px">${taxTypeLabel}</div>
+      </div>
+      <span class="group-tag" style="background:${c.accent};color:white">${GROUP_LABELS[s.group]}</span>
+    </div>
+    <div class="section-body">
+      <div class="rate-row">
+        <div class="rate-chip">
+          <div class="val ${s.state_rate === 0 ? 'none' : ''}">${s.state_rate === 0 ? 'None' : s.state_rate + '%'}</div>
+          <div class="lbl">State Rate</div>
+        </div>
+        <div class="rate-chip">
+          <div class="val ${s.max_combined === 0 ? 'none' : ''}">${s.max_combined === 0 ? 'None' : s.max_combined + '%'}</div>
+          <div class="lbl">Max w/ Local</div>
+        </div>
+        <div class="rate-chip">
+          <div class="val" style="font-size:13px;font-weight:800;color:${s.sst_member ? '#16a34a' : '#94a3b8'}">${s.sst_member ? '✓ SST Member' : 'Non-SST'}</div>
+          <div class="lbl">SST Status</div>
+        </div>
+      </div>`;
+
+  if (s.special_type) {
+    html += `<div class="special-callout"><div class="sp-head">⚡ Special Tax System — ${SPECIAL_LABELS[s.special_type]}</div>${getSpecialNote(s)}</div>`;
+  }
+
+  html += `
+      <div class="tax-row">
+        <div class="tax-item ${s.labor_taxed ? 'taxable' : 'exempt'}">
+          <span class="ti-icon">${s.labor_taxed ? '⚠️' : '✅'}</span>
+          <div><div class="ti-label">Labor / Service</div><div class="ti-sub">${s.labor_taxed ? 'Taxable — charge tax on labor' : 'Exempt — do not tax labor'}</div></div>
+        </div>
+        <div class="tax-item ${s.materials_taxed ? 'taxable' : 'exempt'}">
+          <span class="ti-icon">${s.materials_taxed ? '⚠️' : '✅'}</span>
+          <div><div class="ti-label">Parts / Materials</div><div class="ti-sub">${s.materials_taxed ? 'Taxable — charge tax on materials' : 'Exempt — no tax on materials'}</div></div>
+        </div>
+      </div>`;
+
+  if (s.note) {
+    html += `<div class="note-callout"><div class="note-head">⚠ State Rule</div>${s.note}</div>`;
+  }
+
+  if (isGovCustomer) {
+    html += `
+      <div class="gov-box">
+        <div class="gov-head">🏛 Government Customer Rules for ${s.name}</div>
+        <ol>
+          <li>Do <strong>not</strong> add a tax line to the invoice.</li>
+          <li>Obtain the customer's <strong>tax exemption certificate before the job starts</strong>.</li>
+          <li>Write on the invoice: <em>Tax Exempt — Cert # [number]</em></li>
+          <li>Notify the office — SafeSlide may still owe tax on materials purchased for this job.</li>
+        </ol>
+        ${geo.stateCode === 'NY' ? '<div class="ny-note"><strong>New York:</strong> Contractor can purchase materials tax-free using <strong>Form ST-120.1</strong>. Ask the office before buying materials.</div>' : ''}
+      </div>`;
+  }
+
+  html += `
+      <a class="dor-link" href="${s.dor_url}" target="_blank" rel="noopener">
+        <span class="dor-icon">↗</span>
+        <div>
+          <div>${s.name} Dept. of Revenue</div>
+          <span class="dor-sub">Official source — verify current rates and rules</span>
+        </div>
+      </a>
+    </div>
+  </div>`;
+
+  // ── LOCAL ─────────────────────────────────────────────────────
+  const locationStr = [geo.city, geo.county ? geo.county + ' County' : null, geo.stateCode].filter(Boolean).join(', ');
+
+  html += `
+  <div class="result-section">
+    <div class="section-header loc-header">
+      <span class="section-icon">📍</span>
+      <div class="section-header-text">
+        <div class="section-label">Local / Municipal</div>
+        <div class="section-title">${geo.county ? geo.county + ' County' : (geo.city || geo.stateCode)}</div>
+        <div style="font-size:11px;color:#155e75;margin-top:2px">${locationStr}</div>
+      </div>
+    </div>
+    <div class="section-body">`;
+
+  if (s.group === 1) {
+    html += `<div class="no-tax-banner">No state or local sales tax in ${s.name}. No tax applies at any level.</div>`;
+  } else if (noLocalStates) {
+    html += `
+      <div class="no-tax-banner" style="background:#ecfeff;border-color:#a5f3fc;color:#155e75">
+        ${s.name} has no local tax surcharges.<br>
+        <strong style="font-size:13px">The state rate of ${s.state_rate}% is the only rate statewide.</strong>
+      </div>`;
+  } else {
+    html += `
+      <div class="local-breakdown">
+        <div class="lb-row"><span class="lb-label">State rate</span><span class="lb-rate">${s.state_rate}%</span></div>
+        <div class="lb-row"><span class="lb-label">County / city add-on <span class="lb-note">(max for ${s.name})</span></span><span class="lb-rate">+ up to ${localDiff}%</span></div>
+        <div class="lb-row total"><span class="lb-label">Maximum combined rate</span><span class="lb-rate">${s.max_combined}%</span></div>
+      </div>
+      <div class="note-callout" style="background:#ecfeff;border-color:#a5f3fc;color:#155e75">
+        <div class="note-head" style="color:#0e7490">📍 Exact Rate for This Address</div>
+        The ${s.state_rate}% state rate is confirmed. County and city surcharges for <strong>${geo.county ? geo.county + ' County' : (geo.city || 'this area')}</strong> must be verified using the official ${s.name} rate lookup tool below.
+      </div>`;
+  }
+
+  html += `
+      <a class="dor-link" href="${s.dor_url}" target="_blank" rel="noopener">
+        <span class="dor-icon" style="color:#0891b2">↗</span>
+        <div>
+          <div>${s.name} Official Rate Lookup</div>
+          <span class="dor-sub">Verify exact combined rate for ${locationStr}</span>
+        </div>
+      </a>
+      <div style="font-size:11px;color:var(--muted);padding-top:8px;border-top:1px solid var(--border)">
+        County/city identified via US Census Bureau Geocoder (geocoding.geo.census.gov) &nbsp;·&nbsp; Max combined rate: Tax Foundation 2026 dataset
+      </div>
+    </div>
+  </div>`;
+
+  document.getElementById('resultCards').innerHTML = html;
+}
+
+function getSpecialNote(s) {
+  const notes = {
+    'GET': `GET is a tax on SafeSlide's gross business receipts — not a traditional sales tax. Add GET as a clearly labeled line item on every Hawaii invoice. Rate: <strong>4.0%</strong> statewide / <strong>4.5%</strong> on Oahu (through 2030). Applies to all activities: labor, materials, and travel charges.`,
+    'GRT': `GRT is levied on the business's gross receipts from all activities. Rates vary by city — the state base is <strong>${s.state_rate}%</strong>; combined up to <strong>${s.max_combined}%</strong>. Add GRT as a clearly labeled line item on every New Mexico invoice. Confirm the exact city rate with the NM Taxation and Revenue Department.`,
+    'B&O': `Washington has <strong>two separate taxes</strong>: (1) <strong>Retail Sales Tax</strong> — charge to the customer on the full invoice (labor + materials). (2) <strong>B&O Tax</strong> — SafeSlide's own cost (1.5%+ of gross revenue per HB2081, 2025). Do <strong>NOT</strong> add B&O to the customer invoice.`,
+    'TPT': `Arizona's TPT is technically a business privilege tax, not a traditional sales tax. In practice it functions similarly for repair contractors: labor is exempt if separately stated; materials are taxable. The contractor is the taxpayer, not the customer.`
+  };
+  return notes[s.special_type] || s.note;
+}
+
+function renderError(address, message) {
+  const stateOptions = Object.values(TAX_DATA).map(s => `<option value="${s.code}">${s.name}</option>`).join('');
+  document.getElementById('matchedAddrText').textContent = address;
+  document.getElementById('resultCards').innerHTML = `
+    <div class="error-box">
+      <div class="error-icon">🔍</div>
+      <h3>Address Not Found</h3>
+      <p>${message || 'The Census geocoder could not match this address.'}<br>Try including city and state, or use a full street address.</p>
+      <p class="error-manual">Or select a state manually to look up rules without a specific address:</p>
+      <select class="state-fallback" onchange="if(this.value){currentGeoData={matchedAddress:'Manual selection: '+this.options[this.selectedIndex].text,stateCode:this.value,county:null,city:null,zip:null};renderResults(currentGeoData)}">
+        <option value="">— Select state —</option>
+        ${stateOptions}
+      </select>
+    </div>`;
+}
+
+// ── MODAL ─────────────────────────────────────────────────────────
+function openModal()  { document.getElementById('sourcesModal').classList.add('open'); document.body.style.overflow='hidden'; }
+function closeModal() { document.getElementById('sourcesModal').classList.remove('open'); document.body.style.overflow=''; }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+</script>
+</body>
+</html>
